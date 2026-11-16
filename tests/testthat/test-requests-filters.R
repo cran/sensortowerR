@@ -48,6 +48,16 @@ test_that("filter construction is local; AND and OR have different verified payl
   expect_length(calls$requests, 3L)
 })
 
+test_that("named custom_fields are sent as a JSON array of field records", {
+  calls <- local_api(function(path, q, req) list(custom_fields_filter_id = strrep("c", 24)))
+  f <- st_filter_create(st_filter(custom_fields = list(`Game Sub-genre` = "Card Battler", `Game Genre` = "Strategy")))
+  sent <- calls$requests[[1]]$body$data$custom_fields
+  expect_null(names(sent))
+  expect_equal(vapply(sent, `[[`, "", "name"), c("Game Sub-genre", "Game Genre"))
+  json <- jsonlite::toJSON(calls$requests[[1]]$body$data, auto_unbox = TRUE)
+  expect_match(json, '"custom_fields":\\[', perl = TRUE)
+})
+
 test_that("failed filter creation never fabricates an ID or retries a POST", {
   calls <- local_api(function(...) httr2::response(422L, body = charToRaw('{"error":"invalid"}')))
   expect_error(st_filter_create(st_filter(monetization = "iap")), class = "st_http_error")
@@ -172,4 +182,21 @@ test_that("filter definitions can be retrieved without creation", {
   expect_equal(x$name, "Free")
   expect_equal(x$filter_id, strrep("a", 24))
   expect_equal(st_filter(date_from = "2026-01-01", date_to = "2026-01-31")$fields[[1]]$values[[1]], "2026-01-01 to 2026-01-31")
+})
+
+test_that("rankings return requested tags from aggregate or entity tags", {
+  local_api(function(path, q, req) {
+    list(
+      list(app_id = "a", revenue_absolute = 500, aggregate_tags = list(`Game Sub-genre` = "4X Strategy")),
+      list(app_id = "b", revenue_absolute = 300, aggregate_tags = list(Free = "true"),
+           entities = list(list(app_id = "b1", custom_tags = list(Free = "true")),
+                           list(app_id = "b2", custom_tags = list(`Game Sub-genre` = "Squad RPG")))),
+      list(app_id = "c", revenue_absolute = 100)
+    )
+  })
+  out <- st_rankings("revenue", "unified", "2026-01-01", "2026-01-31", tags = "Game Sub-genre")
+  expect_equal(out$`Game Sub-genre`, c("4X Strategy", "Squad RPG", NA))
+  expect_equal(out$value, c(5, 3, 1))
+  expect_error(st_rankings("mau", "unified", "2026-01-01", "2026-01-31", tags = "Game Genre"), "app sales")
+  expect_error(st_rankings("revenue", "unified", "2026-01-01", "2026-01-31", tags = ""), "non-empty")
 })
