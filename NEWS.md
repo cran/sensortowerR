@@ -1,3 +1,48 @@
+# sensortowerR 2.2.0
+
+* `st_market_size()` retrieves Market Size revenue, downloads and revenue per
+  download through Facets. `st_market_usage()` retrieves time spent by OS.
+  Both return ungrouped tibbles in long or wide form.
+* `st_store_metrics()` accesses legacy Store Summary. It and
+  `st_market_metrics()` now explain how to migrate on HTTP 404. Historical
+  coverage can differ, so the package never substitutes Market Size.
+  Legacy retention errors also point to the default Facets method.
+* `st_app_metadata()` retrieves batches of app records by ID. Mixed field
+  types and fields missing from an entire page now survive row binding.
+* `st_unified_breakdown()` reports sales or weekly active users by platform.
+  Revenue is in USD cents. Missing components stay missing.
+* `st_rankings(details = TRUE)` retains source downloads and nested tags for
+  unified app sales. The new argument follows `auth_token` to preserve
+  positional calls from 2.1.0.
+* New `st_app_updates()` returns the version history of iOS and Android apps:
+  one row per version with its date and release notes, plus the store page
+  changes (screenshots, description, icon, events and more) made while it was
+  current.
+* New ad intelligence wrappers:
+  * `st_creatives()` returns the Creative Gallery for iOS, Android or unified
+    apps: one row per creative asset with its ad unit's network, type, formats,
+    first and last seen dates and share of voice, retrieving every page up to
+    `limit` ad units. `details = TRUE` adds share-by-period, dimension and top
+    publisher list-columns. Each share period carries its first and last day
+    (`date`, `date_to`); the provider sends them as a pair, which previously
+    parsed to missing dates.
+  * `st_top_creatives()` ranks the top creatives for a category, network,
+    country and week, month or quarter.
+  * `st_ad_sov()` returns each app's share of voice by network, country and
+    day, week or month.
+  * `st_ad_top_apps()` ranks the top advertisers or ad publishers for a
+    category, network, country and period. The provider's percentages are
+    returned as fractions.
+  * `st_creative_download()` saves creative thumbnails, previews or media to
+    `<creative_id>_<asset>.<ext>`, skipping files already saved. Asset links
+    are public storage URLs, so no token is sent.
+* Ad intelligence functions reject `countries = "WW"`. Creatives answer WW
+  with no rows rather than a worldwide total; the other ad intelligence
+  endpoints were not verified with WW.
+* HTTP 422 errors now include the provider's validation message, such as the
+  networks valid for the requested platform, with the token removed. Other
+  failures still report only the status.
+
 # sensortowerR 2.1.0
 
 * `st_rankings()` gains `tags`, returning requested custom tags (such as

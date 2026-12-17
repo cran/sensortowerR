@@ -368,6 +368,41 @@ Missing values are not zero. A failed endpoint aborts unless you
 explicitly request <code>errors = &quot;partial&quot;</code>. In partial mode,
 inspect <code>status</code>, <code>error</code> and
 <code>endpoint</code> before analysis.</p>
+<div id="market-size-by-category" class="section level2">
+<h2>Market Size by category</h2>
+<p>This example requests daily revenue and downloads for a Sunday to
+Saturday week. Validate the category and date keys before summing. A
+total with a missing measure stays missing.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>ids <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;7012&quot;</span>, <span class="st">&quot;game_puzzle&quot;</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>days <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="fu">as.Date</span>(<span class="st">&quot;2026-01-04&quot;</span>), <span class="fu">as.Date</span>(<span class="st">&quot;2026-01-10&quot;</span>), <span class="at">by =</span> <span class="st">&quot;day&quot;</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>sales <span class="ot">&lt;-</span> <span class="fu">st_market_size</span>(</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="fu">min</span>(days), <span class="fu">max</span>(days),</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>  <span class="at">game_categories =</span> ids, <span class="at">granularity =</span> <span class="st">&quot;daily&quot;</span>, <span class="at">shape =</span> <span class="st">&quot;wide&quot;</span></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>)</span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>expected <span class="ot">&lt;-</span> tidyr<span class="sc">::</span><span class="fu">expand_grid</span>(<span class="at">app_game_category =</span> ids, <span class="at">date =</span> days)</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>keys <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;app_game_category&quot;</span>, <span class="st">&quot;date&quot;</span>)</span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>  <span class="fu">nrow</span>(sales) <span class="sc">==</span> <span class="fu">nrow</span>(expected),</span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>  <span class="fu">nrow</span>(<span class="fu">anti_join</span>(expected, sales, <span class="at">by =</span> keys)) <span class="sc">==</span> <span class="dv">0</span><span class="dt">L</span></span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a>)</span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a></span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a>sales <span class="sc">|&gt;</span></span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a>    <span class="at">sales_usd =</span> <span class="fu">sum</span>(revenue),</span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a>    <span class="at">installs =</span> <span class="fu">sum</span>(downloads),</span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a>    <span class="at">.by =</span> <span class="fu">c</span>(source, country, app_game_category)</span>
+<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">rpd =</span> <span class="fu">if_else</span>(installs <span class="sc">&gt;</span> <span class="dv">0</span>, sales_usd <span class="sc">/</span> installs, <span class="cn">NA_real_</span>))</span></code></pre></div>
+<p>Use the same Market Size filters for every comparison period. The
+legacy category routes can yield different totals. For usage, keep the
+OS explicit and retain the provider’s time measures.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">st_market_usage</span>(</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>  <span class="st">&quot;2026-01-01&quot;</span>, <span class="st">&quot;2026-03-31&quot;</span>, <span class="at">os =</span> <span class="st">&quot;ios&quot;</span>,</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  <span class="at">breakdown =</span> <span class="st">&quot;game_genre&quot;</span>, <span class="at">countries =</span> <span class="st">&quot;US&quot;</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>  <span class="fu">filter</span>(metric <span class="sc">==</span> <span class="st">&quot;total_time_spent&quot;</span>)</span></code></pre></div>
+</div>
 
 
 

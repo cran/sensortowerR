@@ -1,6 +1,6 @@
 Package: sensortowerR
 Title: Tidy Pipelines for the 'Sensor Tower' API
-Version: 2.1.0
+Version: 2.2.0
 Authors@R: person("Phillip", "Black", email = "pblack@gameeconomistconsulting.com", role = c("aut", "cre"))
 Description: Retrieves mobile app intelligence from the 'Sensor Tower' API
     <https://app.sensortower.com/api/docs/app_analysis>. Composes discovery,
@@ -19,8 +19,8 @@ RoxygenNote: 7.3.2
 URL: https://github.com/econosopher/sensortowerR
 BugReports: https://github.com/econosopher/sensortowerR/issues
 NeedsCompilation: no
-Packaged: 2026-11-16 09:58:57 UTC; phillip
+Packaged: 2026-12-17 14:19:15 UTC; phillip
 Author: Phillip Black [aut, cre]
 Maintainer: Phillip Black <pblack@gameeconomistconsulting.com>
 Repository: CRAN
-Date/Publication: 2026-11-16 11:40:02 UTC
+Date/Publication: 2026-12-17 15:20:37 UTC

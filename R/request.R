@@ -15,7 +15,7 @@
     httr2::req_url_path_append("v1", path) |>
     httr2::req_url_query(!!!.st_query(params), .multi = "explode") |>
     httr2::req_headers(Accept = "application/json") |>
-    httr2::req_user_agent("sensortowerR/2.1.0") |>
+    httr2::req_user_agent(paste0("sensortowerR/", getNamespaceVersion("sensortowerR"))) |>
     httr2::req_timeout(30)
   if (method == "GET") {
     req <- req |>
@@ -33,16 +33,40 @@
   req
 }
 .st_perform <- function(req) httr2::req_perform(req)
-.st_get <- function(path, params = list(), auth_token = NULL, method = "GET", body = NULL) {
+# Provider validation titles ({"errors": [{"title": ...}]}) for HTTP 422 only,
+# with the credential and any auth_token query removed and the length bounded.
+.st_error_detail <- function(resp, status, token) {
+  if (!inherits(resp, "httr2_response") || is.na(status) || status != 422L || !length(resp$body)) {
+    return("")
+  }
+  body <- tryCatch(jsonlite::fromJSON(rawToChar(resp$body), simplifyVector = FALSE), error = function(e) NULL)
+  errors <- if (is.list(body) && !is.null(names(body))) body$errors
+  titles <- unlist(lapply(if (is.list(errors)) errors, function(x) if (is.list(x) && is.character(x$title)) x$title[1]))
+  if (!length(titles)) {
+    return("")
+  }
+  text <- paste(unique(titles), collapse = "; ")
+  text <- gsub(token, "<redacted>", text, fixed = TRUE)
+  text <- gsub("auth_token=[^&[:space:]]*", "auth_token=<redacted>", text)
+  text <- sub("[.[:space:]]+$", "", gsub("[[:cntrl:]]+", " ", text))
+  if (nchar(text) > 300L) text <- paste0(substr(text, 1L, 297L), "...")
+  paste0(": ", text)
+}
+.st_get <- function(path, params = list(), auth_token = NULL, method = "GET", body = NULL, not_found = NULL) {
   req <- .st_request(path, params, auth_token, method, body)
-  resp <- tryCatch(.st_perform(req), error = function(e) {
-    response <- e$resp %||% e$response
+  token <- .st_token(auth_token)
+  abort_request <- function(response) {
     status <- if (inherits(response, "httr2_response")) httr2::resp_status(response) else NA_integer_
     # Do not chain raw conditions: curl errors, URLs and response bodies may echo credentials.
-    .st_abort(paste0("Request to ", path, " failed", if (!is.na(status)) paste0(" (HTTP ", status, ")"), "."), "st_http_error", status = status)
-  })
+    .st_abort(paste0(
+      "Request to ", path, " failed", if (!is.na(status)) paste0(" (HTTP ", status, ")"),
+      .st_error_detail(response, status, token), ".",
+      if (isTRUE(status == 404L) && !is.null(not_found)) paste0(" ", not_found)
+    ), "st_http_error", status = status)
+  }
+  resp <- tryCatch(.st_perform(req), error = function(e) abort_request(e$resp %||% e$response))
   status <- httr2::resp_status(resp)
-  if (status >= 400L) .st_abort(paste0("Request to ", path, " failed (HTTP ", status, ")."), "st_http_error", status = status)
+  if (status >= 400L) abort_request(resp)
   raw <- resp$body
   if (is.null(raw)) raw <- raw()
   if (!length(raw)) {
@@ -104,6 +128,32 @@ st_cache_clear <- function() {
     offset <- offset + nrow(page)
     if (nrow(page) < n || offset >= limit) break
   }
-  out <- purrr::list_rbind(chunks)
+  out <- .st_bind_pages(chunks)
   dplyr::slice_head(out, n = limit)
+}
+
+# Pages decode independently, so a field that is null on every row of one page
+# arrives as logical NA there and as character (or numeric) on another page.
+# Recast those all-NA logical columns to the type the other pages carry before
+# binding. Some fields also mix types by design (iOS `in_app_purchases` is
+# `false` with no IAP and a price-range string otherwise): an atomic column whose
+# types still cannot combine falls back to character.
+.st_bind_pages <- function(chunks) {
+  cols <- unique(unlist(lapply(chunks, names)))
+  blank <- function(v) is.logical(v) && all(is.na(v))
+  for (col in cols) {
+    typed <- Filter(function(x) col %in% names(x) && !blank(x[[col]]), chunks)
+    if (!length(typed)) next
+    proto <- tryCatch(vctrs::vec_ptype_common(!!!lapply(typed, `[[`, col)), vctrs_error_incompatible_type = function(e) NULL)
+    if (is.null(proto)) {
+      if (!all(vapply(typed, function(x) is.atomic(x[[col]]), TRUE))) next
+      proto <- character()
+    }
+    chunks <- lapply(chunks, function(x) {
+      if (!col %in% names(x)) return(x)
+      x[[col]] <- if (blank(x[[col]])) vctrs::vec_init(proto, nrow(x)) else if (is.character(proto)) as.character(x[[col]]) else x[[col]]
+      x
+    })
+  }
+  purrr::list_rbind(chunks)
 }
